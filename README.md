@@ -1,15 +1,83 @@
-# Storage-Inspector
-This C# file is a storage inspector (hence the name) that inspects storage and finds the largest files. (Yes I ready know that there are tons of other applications out there that do the same thing but mine is different ok...)
-You can check how much memory and CPU resources the file is taking up.
+# Storage Inspector
 
-<img width="187" height="34" alt="image" src="https://github.com/user-attachments/assets/d80b210a-f43e-4ed2-82f6-df38d22478ff" />
+Storage Inspector lists large files and smaller executables when their running
+process uses at least 5% CPU or 1 GB of working set. It includes a Windows
+desktop app and a Linux terminal edition.
 
-There are limits and rules it follows, like how it only takes files bigger than 1 GB unless it is a part of a big program. This should cut a lot of time off of the original loads that took around 15 minutes to complete. The average time now should be 5 minutes at least depending on how large your storage is.
+## Windows desktop app
 
-Here is a gif of what happens: 
+Requires the .NET 8 SDK to build and Windows to run.
 
-<img width="366" height="240" alt="Storage in spect fixed" src="https://github.com/user-attachments/assets/c976bc2b-71c2-4952-a450-80a7a2e8d4cd" />
+```powershell
+dotnet run
+```
 
-The lag is crazy (Sorry about that)
+Leave the folder field blank to scan ready fixed drives, or choose a folder
+with **Browse**. Double-click a file in the results to select it in File
+Explorer. Full-drive scans can take a while; inaccessible entries and
+directory links are skipped. Use **Min size** to choose a file threshold in
+MB, GB, or TB; **Top files** limits the number of matching files. Smaller
+executables may also be added when their running process uses high CPU or
+memory. Use **Cancel** to stop a scan.
 
-The transition is also ass...
+Publish as a self-contained, single-file Windows executable:
+
+```powershell
+dotnet publish .\StorageInspector.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:AssemblyName=StorageInspector-Windows-x64
+```
+
+The executable is created at
+`bin\Release\net8.0-windows\win-x64\publish\StorageInspector-Windows-x64.exe`.
+Optional launch arguments include `--root "C:\Users\YourName\Downloads" --top 30`.
+
+For 32-bit Windows, publish with `-r win-x86` and
+`-p:AssemblyName=StorageInspector-Windows-x86`. This creates
+`StorageInspector-Windows-x86.exe` in the matching `win-x86\publish` folder.
+
+## Linux terminal app and Debian package
+
+Build the `.deb` on Debian or Ubuntu with the .NET 8 SDK and `dpkg-deb`
+installed:
+
+```bash
+chmod +x linux/build-deb.sh
+./linux/build-deb.sh
+```
+
+The x64 package is written to `linux/artifacts/StorageInspector-Linux-x64.deb`.
+For 64-bit ARM, use:
+
+```bash
+./linux/build-deb.sh linux-arm64
+```
+
+The ARM package is named `StorageInspector-Linux-arm64.deb`.
+
+To build and install in one step, use the installer script from the project
+folder:
+
+```bash
+bash linux/install.sh
+```
+
+It requires the .NET 8 SDK, `dpkg-deb`, and a Debian- or Ubuntu-based system.
+For ARM64, run `bash linux/install.sh linux-arm64`.
+
+Install and run:
+
+```bash
+sudo apt install ./linux/artifacts/StorageInspector-Linux-x64.deb
+storage-inspector
+storage-inspector --root /var/log --top 30
+```
+
+The Linux version is a terminal app and defaults to scanning your home
+directory. Specify a folder or mounted drive with `--root`. Press Ctrl+C to
+cancel. The Linux app uses a 1 GB file-size threshold and shares the Windows
+scanner's process thresholds, samples CPU over one second, and reports current
+process working set.
+
+File enumeration uses a single metadata pass per entry. Directory links and
+inaccessible entries are skipped; small executables belonging to
+resource-heavy processes may appear even if they are outside the selected
+folder.
