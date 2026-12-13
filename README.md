@@ -3,3 +3,5 @@ This C# file is a storage inspector (hence the name) that inspects storage and f
 You can check how much memory and CPU resources the file is taking up.
 
 <img width="187" height="34" alt="image" src="https://github.com/user-attachments/assets/d80b210a-f43e-4ed2-82f6-df38d22478ff" />
+
+There are limits and rules it follows, like how it only takes files bigger than 1 GB unless it is a part of a big program.
