@@ -14,8 +14,14 @@ internal static class StorageScanner
         string? root,
         int topCount,
         IProgress<string> progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        long minimumFileSize = MinimumFileSize)
     {
+        if (minimumFileSize < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(minimumFileSize), "Minimum file size must be at least one byte.");
+        }
+
         var roots = string.IsNullOrWhiteSpace(root)
             ? OperatingSystem.IsLinux() ? new[] { Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) } : GetFixedDriveRoots()
             : new[] { root };
@@ -25,11 +31,17 @@ internal static class StorageScanner
         }
 
         var stopwatch = Stopwatch.StartNew();
-        var largestFiles = FindLargestFiles(roots, topCount, progress, cancellationToken, out var skippedEntries);
+        var largestFiles = FindLargestFiles(
+            roots,
+            topCount,
+            minimumFileSize,
+            progress,
+            cancellationToken,
+            out var skippedEntries);
 
         progress.Report("Checking current process memory and CPU usage...");
         var processes = SampleProcesses(cancellationToken);
-        largestFiles.AddRange(FindResourceHeavyExecutables(processes, ref skippedEntries));
+        largestFiles.AddRange(FindResourceHeavyExecutables(processes, minimumFileSize, ref skippedEntries));
         largestFiles = largestFiles
             .OrderByDescending(file => file.Size)
             .ToList();
@@ -66,6 +78,7 @@ internal static class StorageScanner
     private static List<FileEntry> FindLargestFiles(
         string[] roots,
         int topCount,
+        long minimumFileSize,
         IProgress<string> progress,
         CancellationToken cancellationToken,
         out int skippedEntries)
@@ -112,9 +125,12 @@ internal static class StorageScanner
                         {
                             directories.Push(entry.Path);
                         }
-                        else if (entry.Size >= MinimumFileSize)
+                        else if (entry.Size >= minimumFileSize)
                         {
-                            var item = new FileEntry(entry.Path, entry.Size, "At least 1 GB");
+                            var item = new FileEntry(
+                                entry.Path,
+                                entry.Size,
+                                $"At least {FormatBytes(minimumFileSize)}");
                             if (largest.Count < topCount)
                             {
                                 largest.Enqueue(item, item.Size);
@@ -239,6 +255,7 @@ internal static class StorageScanner
 
     private static List<FileEntry> FindResourceHeavyExecutables(
         IEnumerable<ProcessStats> processes,
+        long minimumFileSize,
         ref int skippedEntries)
     {
         var results = new List<FileEntry>();
@@ -264,7 +281,7 @@ internal static class StorageScanner
             try
             {
                 var file = new FileInfo(path);
-                if (file.Exists && file.Length < MinimumFileSize)
+                if (file.Exists && file.Length < minimumFileSize)
                 {
                     results.Add(new FileEntry(
                         file.FullName,
