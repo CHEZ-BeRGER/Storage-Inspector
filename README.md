@@ -1,3 +1,4 @@
 # Storage-Inspector
 This C# file is a storage inspector (hence the name) that inspects storage and finds the largest files. (Yes I ready know that there are tons of other applications out there that do the same thing but mine is different ok...)
 You can check how much memory and CPU resources the file is taking up.
+<img width="187" height="34" alt="image" src="https://github.com/user-attachments/assets/d80b210a-f43e-4ed2-82f6-df38d22478ff" />
