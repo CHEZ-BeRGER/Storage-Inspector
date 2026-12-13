@@ -69,13 +69,15 @@ Install and run:
 sudo apt install ./linux/artifacts/StorageInspector-Linux-x64.deb
 storage-inspector
 storage-inspector --root /var/log --top 30
+storage-inspector --min-size 500MB
 ```
 
 The Linux version is a terminal app and defaults to scanning your home
-directory. Specify a folder or mounted drive with `--root`. Press Ctrl+C to
-cancel. The Linux app uses a 1 GB file-size threshold and shares the Windows
-scanner's process thresholds, samples CPU over one second, and reports current
-process working set.
+directory. Specify a folder or mounted drive with `--root`. Use `--min-size`
+with a whole number followed by `MB`, `GB`, or `TB` to change the file-size
+threshold; it defaults to 1 GB. Press Ctrl+C to cancel. The Linux app shares
+the Windows scanner's process thresholds, samples CPU over one second, and
+reports current process working set.
 
 File enumeration uses a single metadata pass per entry. Directory links and
 inaccessible entries are skipped; small executables belonging to
