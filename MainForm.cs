@@ -9,6 +9,9 @@ internal sealed class MainForm : Form
 {
     private readonly TextBox _folderPath = new();
     private readonly NumericUpDown _topCount = new();
+    private readonly NumericUpDown _minimumFileSize = new();
+    private readonly ComboBox _sizeUnit = new();
+    private readonly Button _browseButton = new();
     private readonly Button _scanButton = new();
     private readonly Button _cancelButton = new();
     private readonly DataGridView _filesGrid = CreateGrid();
@@ -16,25 +19,39 @@ internal sealed class MainForm : Form
     private readonly DataGridView _cpuGrid = CreateGrid();
     private readonly ToolStripStatusLabel _statusLabel = new("Ready.");
     private readonly ToolStripProgressBar _progressBar = new() { Visible = false, Width = 140 };
+    private readonly ToolTip _toolTip = new();
     private CancellationTokenSource? _scanCancellation;
 
     public MainForm(string? initialRoot, int initialTopCount)
     {
-        Text = "Storage Inspector";
+        Text = "Storage Inspector - Holiday Edition";
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(820, 560);
         Size = new Size(1100, 720);
         Font = new Font("Segoe UI", 9F);
-        BackColor = Color.FromArgb(248, 249, 251);
+        BackColor = Color.FromArgb(244, 248, 243);
 
         _folderPath.Text = initialRoot ?? string.Empty;
         _folderPath.PlaceholderText = "Leave blank to scan all ready fixed drives";
         _folderPath.Width = 310;
 
+        _toolTip.SetToolTip(_folderPath, "Leave blank to scan all ready fixed drives.");
         _topCount.Minimum = 1;
         _topCount.Maximum = 1000;
         _topCount.Value = initialTopCount;
         _topCount.Width = 72;
+        _toolTip.SetToolTip(_topCount, "Maximum number of scanned files meeting the minimum size. Resource-heavy executables below that size may also appear.");
+
+        _minimumFileSize.Minimum = 1;
+        _minimumFileSize.Maximum = 1024;
+        _minimumFileSize.Value = 1;
+        _minimumFileSize.Width = 72;
+        _sizeUnit.DropDownStyle = ComboBoxStyle.DropDownList;
+        _sizeUnit.Items.AddRange(["MB", "GB", "TB"]);
+        _sizeUnit.SelectedIndex = 1;
+        _sizeUnit.Width = 62;
+        _toolTip.SetToolTip(_minimumFileSize, "Minimum size for files found in the selected folder.");
+        _toolTip.SetToolTip(_sizeUnit, "Choose the unit for the minimum file size.");
 
         ConfigureGrids();
         BuildLayout();
@@ -42,7 +59,11 @@ internal sealed class MainForm : Form
         _scanButton.Click += async (_, _) => await ScanAsync();
         _cancelButton.Click += (_, _) => _scanCancellation?.Cancel();
         _filesGrid.CellDoubleClick += (_, e) => OpenFileLocation(e.RowIndex);
-        FormClosed += (_, _) => _scanCancellation?.Cancel();
+        FormClosed += (_, _) =>
+        {
+            _scanCancellation?.Cancel();
+            _toolTip.Dispose();
+        };
     }
 
     private void BuildLayout()
@@ -73,16 +94,16 @@ internal sealed class MainForm : Form
 
         var title = new Label
         {
-            Text = "Storage Inspector",
+            Text = "❄  Storage Inspector  ❄",
             Font = new Font("Segoe UI Semibold", 18F),
-            ForeColor = Color.FromArgb(32, 44, 60),
+            ForeColor = Color.FromArgb(27, 91, 61),
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft
         };
         var subtitle = new Label
         {
-            Text = "Find large files and resource-heavy apps. Double-click a file to locate it in File Explorer.",
-            ForeColor = Color.FromArgb(85, 98, 115),
+            Text = "Lists files at or above your chosen size, plus executables for resource-heavy apps. Double-click a file to locate it.",
+            ForeColor = Color.FromArgb(153, 49, 61),
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft
         };
@@ -92,9 +113,9 @@ internal sealed class MainForm : Form
         layout.Controls.Add(header, 0, 0);
 
         var tabs = new TabControl { Dock = DockStyle.Fill };
-        var filesTab = new TabPage("Largest files");
-        var memoryTab = new TabPage("Memory");
-        var cpuTab = new TabPage("CPU");
+        var filesTab = new TabPage("Largest files") { BackColor = Color.FromArgb(244, 248, 243) };
+        var memoryTab = new TabPage("Memory") { BackColor = Color.FromArgb(244, 248, 243) };
+        var cpuTab = new TabPage("CPU") { BackColor = Color.FromArgb(244, 248, 243) };
         filesTab.Controls.Add(_filesGrid);
         memoryTab.Controls.Add(_memoryGrid);
         cpuTab.Controls.Add(_cpuGrid);
@@ -102,6 +123,8 @@ internal sealed class MainForm : Form
         layout.Controls.Add(tabs, 0, 1);
 
         var status = new StatusStrip { Dock = DockStyle.Fill, SizingGrip = false };
+        status.BackColor = Color.FromArgb(231, 240, 231);
+        status.ForeColor = Color.FromArgb(39, 78, 57);
         _statusLabel.Spring = true;
         _statusLabel.TextAlign = ContentAlignment.MiddleLeft;
         status.Items.Add(_statusLabel);
@@ -127,8 +150,9 @@ internal sealed class MainForm : Form
         });
         controls.Controls.Add(_folderPath);
 
-        var browseButton = new Button { Text = "Browse...", AutoSize = true };
-        browseButton.Click += (_, _) =>
+        _browseButton.Text = "Browse...";
+        _browseButton.AutoSize = true;
+        _browseButton.Click += (_, _) =>
         {
             using var dialog = new FolderBrowserDialog
             {
@@ -141,7 +165,7 @@ internal sealed class MainForm : Form
                 _folderPath.Text = dialog.SelectedPath;
             }
         };
-        controls.Controls.Add(browseButton);
+        controls.Controls.Add(_browseButton);
         controls.Controls.Add(new Label
         {
             Text = "Top files:",
@@ -149,19 +173,32 @@ internal sealed class MainForm : Form
             Margin = new Padding(8, 8, 4, 0)
         });
         controls.Controls.Add(_topCount);
+        controls.Controls.Add(new Label
+        {
+            Text = "Min size:",
+            AutoSize = true,
+            Margin = new Padding(8, 8, 4, 0)
+        });
+        controls.Controls.Add(_minimumFileSize);
+        controls.Controls.Add(_sizeUnit);
 
         _scanButton.Text = "Scan";
         _scanButton.AutoSize = true;
         _scanButton.Margin = new Padding(12, 1, 4, 0);
-        _scanButton.BackColor = Color.FromArgb(0, 103, 192);
+        _scanButton.BackColor = Color.FromArgb(27, 112, 72);
         _scanButton.ForeColor = Color.White;
         _scanButton.FlatStyle = FlatStyle.Flat;
         _scanButton.FlatAppearance.BorderSize = 0;
+        _scanButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(153, 49, 61);
         controls.Controls.Add(_scanButton);
 
         _cancelButton.Text = "Cancel";
         _cancelButton.AutoSize = true;
         _cancelButton.Enabled = false;
+        _cancelButton.BackColor = Color.FromArgb(153, 49, 61);
+        _cancelButton.ForeColor = Color.White;
+        _cancelButton.FlatStyle = FlatStyle.Flat;
+        _cancelButton.FlatAppearance.BorderSize = 0;
         controls.Controls.Add(_cancelButton);
         return controls;
     }
@@ -232,10 +269,17 @@ internal sealed class MainForm : Form
             return;
         }
 
+        var topCount = (int)_topCount.Value;
+        var minimumFileSize = GetMinimumFileSize();
         var scanCancellation = new CancellationTokenSource();
         _scanCancellation = scanCancellation;
         _scanButton.Enabled = false;
         _cancelButton.Enabled = true;
+        _folderPath.Enabled = false;
+        _topCount.Enabled = false;
+        _minimumFileSize.Enabled = false;
+        _sizeUnit.Enabled = false;
+        _browseButton.Enabled = false;
         _progressBar.Visible = true;
         _progressBar.Style = ProgressBarStyle.Marquee;
         _statusLabel.Text = "Starting scan...";
@@ -244,7 +288,7 @@ internal sealed class MainForm : Form
         try
         {
             var result = await Task.Run(
-                () => StorageScanner.Scan(root, (int)_topCount.Value, progress, scanCancellation.Token),
+                () => StorageScanner.Scan(root, topCount, progress, scanCancellation.Token, minimumFileSize),
                 scanCancellation.Token);
 
             if (IsDisposed)
@@ -253,9 +297,14 @@ internal sealed class MainForm : Form
             }
             DisplayResults(result);
             var roots = string.Join(", ", result.Roots);
-            _statusLabel.Text =
-                $"Complete: scanned {roots}; listed {result.LargestFiles.Count} files; " +
-                $"skipped {result.SkippedEntries} entries in {result.Duration.TotalSeconds:0.0} seconds.";
+            var fileSizeSummary = $"Minimum file size: {StorageScanner.FormatBytes(minimumFileSize)}.";
+            var skippedSummary = result.SkippedEntries == 0
+                ? "No entries skipped."
+                : $"Skipped {result.SkippedEntries} entries; results may be incomplete.";
+            _statusLabel.Text = result.LargestFiles.Count == 0
+                ? $"No qualifying files found under {roots}. {fileSizeSummary} {skippedSummary}"
+                : $"Complete: scanned {roots}; listed {result.LargestFiles.Count} files. " +
+                  $"{fileSizeSummary} {skippedSummary} Finished in {result.Duration.TotalSeconds:0.0} seconds.";
         }
         catch (OperationCanceledException)
         {
@@ -296,6 +345,11 @@ internal sealed class MainForm : Form
             {
                 _scanButton.Enabled = true;
                 _cancelButton.Enabled = false;
+                _folderPath.Enabled = true;
+                _topCount.Enabled = true;
+                _minimumFileSize.Enabled = true;
+                _sizeUnit.Enabled = true;
+                _browseButton.Enabled = true;
                 _progressBar.Visible = false;
                 _progressBar.Style = ProgressBarStyle.Blocks;
             }
@@ -333,6 +387,18 @@ internal sealed class MainForm : Form
     {
         _statusLabel.Text = "Scan could not be completed.";
         MessageBox.Show(this, message, "Scan error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+    }
+
+    private long GetMinimumFileSize()
+    {
+        var bytesPerUnit = _sizeUnit.SelectedIndex switch
+        {
+            0 => 1L << 20,
+            1 => 1L << 30,
+            2 => 1L << 40,
+            _ => throw new InvalidOperationException("Choose MB, GB, or TB for the minimum file size.")
+        };
+        return checked((long)_minimumFileSize.Value * bytesPerUnit);
     }
 
     private void OpenFileLocation(int rowIndex)
@@ -394,10 +460,29 @@ internal sealed class MainForm : Form
             AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
             BackgroundColor = Color.White,
             BorderStyle = BorderStyle.None,
+            EnableHeadersVisualStyles = false,
             MultiSelect = false,
             RowHeadersVisible = false,
             SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            ClipboardCopyMode = DataGridViewClipboardCopyMode.EnableAlwaysIncludeHeaderText
+            ClipboardCopyMode = DataGridViewClipboardCopyMode.EnableAlwaysIncludeHeaderText,
+            GridColor = Color.FromArgb(224, 234, 224),
+            ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
+            {
+                BackColor = Color.FromArgb(27, 91, 61),
+                ForeColor = Color.White,
+                Font = new Font("Segoe UI Semibold", 9F)
+            },
+            DefaultCellStyle = new DataGridViewCellStyle
+            {
+                BackColor = Color.White,
+                ForeColor = Color.FromArgb(41, 52, 45),
+                SelectionBackColor = Color.FromArgb(153, 49, 61),
+                SelectionForeColor = Color.White
+            },
+            AlternatingRowsDefaultCellStyle = new DataGridViewCellStyle
+            {
+                BackColor = Color.FromArgb(246, 249, 245)
+            }
         };
     }
 }
